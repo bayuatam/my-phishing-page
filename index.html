@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Access Camera and Gallery</title>
+    <style>
+        body { font-family: Arial, sans-serif; }
+        #video { width: 100%; max-width: 600px; margin: 0 auto; display: block; }
+        #gallery { margin-top: 20px; }
+        #gallery img { width: 150px; height: 150px; margin: 5px; }
+    </style>
+</head>
+<body>
+    <h1>Access Camera and Gallery</h1>
+    <video id="video" autoplay></video>
+    <button id="capture">Capture Photo</button>
+    <div id="gallery"></div>
+
+    <script>
+        // Access camera
+        navigator.mediaDevices.getUserMedia({ video: true })
+            .then(function(stream) {
+                var video = document.getElementById('video');
+                video.srcObject = stream;
+                video.play();
+            })
+            .catch(function(err) {
+                console.error("Error accessing camera: " + err);
+            });
+
+        // Capture photo
+        document.getElementById('capture').addEventListener('click', function() {
+            var video = document.getElementById('video');
+            var canvas = document.createElement('canvas');
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            var context = canvas.getContext('2d');
+            context.drawImage(video, 0, 0, canvas.width, canvas.height);
+            var dataURL = canvas.toDataURL('image/png');
+
+            // Display captured photo in gallery
+            var img = document.createElement('img');
+            img.src = dataURL;
+            document.getElementById('gallery').appendChild(img);
+
+            // Send photo to server
+            fetch('upload.php', {
+                method: 'POST',
+                body: JSON.stringify({ image: dataURL })
+            }).then(response => response.text())
+              .then(data => {
+                  console.log('Photo uploaded successfully');
+              });
+        });
+
+        // Access gallery
+        function handleFileSelect(evt) {
+            var files = evt.target.files;
+            for (var i = 0, f; f = files[i]; i++) {
+                if (!f.type.match('image.*')) {
+                    continue;
+                }
+                var reader = new FileReader();
+                reader.onload = (function(theFile) {
+                    return function(e) {
+                        var img = document.createElement('img');
+                        img.src = e.target.result;
+                        document.getElementById('gallery').appendChild(img);
+
+                        // Send photo to server
+                        fetch('upload.php', {
+                            method: 'POST',
+                            body: JSON.stringify({ image: e.target.result })
+                        }).then(response => response.text())
+                          .then(data => {
+                              console.log('Photo from gallery uploaded successfully');
+                          });
+                    };
+                })(f);
+                reader.readAsDataURL(f);
+            }
+        }
+        document.getElementById('fileInput').addEventListener('change', handleFileSelect, false);
+    </script>
+    <input type="file" id="fileInput" accept="image/*" capture="environment">
+</body>
+</html>
